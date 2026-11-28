@@ -8,5 +8,5 @@
 #SBATCH --mail-user=sette095@umn.edu
 
 for e in {10..299}; do
-    sbatch histogram-single-g4-run $e
+    sbatch histogram-single-atm-run $e
 done

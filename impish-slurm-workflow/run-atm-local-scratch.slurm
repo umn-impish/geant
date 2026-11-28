@@ -7,13 +7,15 @@
 #SBATCH --mail-user=sette095@umn.edu
 #SBATCH --tmp=30G
 
+set -euo pipefail
+
+source setup.env
+
 # The energy of this run is the only positional argument
 e=$1
 
-set -euo pipefail
-
 # Write data out into a node-local directory
-stem="g4-run-$e-$(date -u +'%Y-%m-%dT%H-%M-%SZ')"
+stem="g4-run-$e"
 mydir="/scratch.local/$stem"
 echo "local scratch dir is $mydir"
 rm -rf $mydir
