@@ -1,0 +1,23 @@
+/run/initialize
+
+# Ensure long-lived radioactive decays are enabled
+/process/had/rdm/thresholdForVeryLongDecayTime 1.0e+60 year
+
+# Define stationary Lu-176 ion (Z=71, A=176, Q=0, E_exc=0)
+/gps/particle ion
+/gps/ion 71 176 0 0
+/gps/energy 0 keV
+
+# Uniform volume sampling confined to the LYSO physical volume
+/gps/pos/type Volume
+/gps/pos/shape Para
+/gps/pos/centre -30 30 30 mm
+/gps/pos/halfx 30 mm
+/gps/pos/halfy 20 mm
+/gps/pos/halfz 60 mm
+/gps/pos/confine lyso-crystal-2
+
+# LYSO crystal decays at about 1500 ct/sec
+# a 10 minute integration would be about 1500 * 60 * 10 primaries ~ 1e6
+/run/printProgress 50000
+/run/beamOn 250000
