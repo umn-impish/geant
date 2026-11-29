@@ -236,12 +236,7 @@ void makeLyso()
     // # of photons emitted = RESOLUTION_SCALE * sqrt(mean # of photons)
     // take to be 1 because ... idk
     mpt->AddConstProperty(kRESOLUTION_SCALE, 1);
-    auto cfg = GlobalConfigs::instance();
-    auto abslen = std::vector<double>(
-        Lyso::ABS_LEN_ENERGIES.size(),
-        cfg.configOption<double>("lyso-attenuation-length") * cm
-    );
-    mpt->AddProperty(kABSORPTION_LEN, Lyso::ABS_LEN_ENERGIES, abslen, useSpline);
+    mpt->AddProperty(kABSORPTION_LEN, Lyso::ABS_LEN_ENERGIES, Lyso::ABS_LEN, useSpline);
     // skip optical Rayleigh scattering (not important)
     // skip Mie scattering (doesn't apply)
 
