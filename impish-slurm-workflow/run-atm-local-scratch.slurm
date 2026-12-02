@@ -68,4 +68,4 @@ cd $mydir
 echo "compressing g4 output"
 outfn="$stem.tar.gz"
 tar -czvf "$outfn" *
-rsync -av "$outfn" /users/6/sette095/geant4-outputs/
+rsync -av "$outfn" "$ATM_OUTPUTS/"

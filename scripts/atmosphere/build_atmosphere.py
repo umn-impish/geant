@@ -13,6 +13,7 @@ This permits measurement of multi-order scattering along the same track.
 
 import inspect
 import json
+import os
 import pathlib
 import sys
 from typing import cast
@@ -39,9 +40,10 @@ def generate_meta(
     extent = alts[-1] - alts[0]
     placements = (alts - alts[0]) - extent / 2
 
-    out_dir = pathlib.Path("backscatter-atmosphere-" + fracs_file.stem)
+    outname = os.getenv("ATM_GEOMETRY_DIR") or ("backscatter-atmosphere-" + fracs_file.stem)
+    out_dir = pathlib.Path(outname)
     out_dir.mkdir(exist_ok=True)
-    generate_macro(
+    generate_partial_macro(
         ((placements[-1] - placements[0]) / 1e6 - target_altitude) << u.km,
         slab_side=(slab_side / 1e6) << u.km,
         elevation=elevation,
@@ -105,16 +107,19 @@ def generate_meta(
         json.dump(meta, f, indent=2)
 
 
-def generate_macro(
+def generate_partial_macro(
     atmosphere_extent: u.Quantity[u.km],
     slab_side: u.Quantity[u.km],
     elevation: u.Quantity[u.deg],
     out_direc: pathlib.Path,
 ):
+    """Generate the header of a macro for the current run,
+    given the dimensions of the atmosphere and the solar elevation."""
     zloc = cast(float, (atmosphere_extent / 2).to_value(u.km)) + 10
     zdir = -float(np.sin(elevation))
     xdir = -float(np.cos(elevation))
     xloc = cast(float, slab_side.to_value(u.km)) / 4
+
     macro_base = f"""/gps/particle gamma
                     # Need to update this depending on the geometry
                     /gps/pos/centre {xloc:.0f} 0 {zloc:.0f} km
@@ -125,15 +130,10 @@ def generate_macro(
                     /gps/ene/type Lin
                     /gps/ene/gradient 0
                     /gps/ene/intercept 1
-                    /run/printProgress 50000
                     """
     macro_base = inspect.cleandoc(macro_base)
-    with open(out_direc / "macro.mac", "w") as f:
+    with open(out_direc / "partial-macro.mac", "w") as f:
         print(macro_base, file=f)
-        for energy in np.arange(10, 300):
-            print(f"/gps/ene/min {energy}", file=f)
-            print(f"/gps/ene/max {energy + 1}", file=f)
-            print("/run/beamOn 100000", file=f)
 
 
 if __name__ == "__main__":
@@ -144,4 +144,5 @@ if __name__ == "__main__":
         print("Supply the mass fractions .asdf as the sole script argument")
         sys.exit(1)
 
-    generate_meta(fracs_file, 40, elevation=30 << u.deg)
+    elev = float(os.getenv("ATM_ELEVATION") or 30) << u.deg
+    generate_meta(fracs_file, 40, elevation=elev)

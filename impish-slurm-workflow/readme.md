@@ -12,7 +12,8 @@ All of the slurm scripts should be located in the same directory.
 ## General workflow
 
 0. Run external script to generate atmospheric densities vs. altitude [from analytical sim](https://github.com/umn-impish/analytical-detector-sim/blob/main/projects/impish-piggyback/mass_fractions.py). Latitude, longitude, and observation time are required.
-   - For especially long events, we might need to generate multiple response matrices, and interpolate across them.
+    - For especially long events, we might need to generate multiple response matrices, and interpolate across them.
+    - Install required packages in the venv: `uv pip install astropy numpy asdf asdf-astropy multiprocess msgpack`
 1. Set up environment in `setup.env`:
    - `IMPISH_OUT_BASE`: location to store output files. On MSI, default is `$SHARED/impish-geant` which works
      for anyone in the `glesener` group.
