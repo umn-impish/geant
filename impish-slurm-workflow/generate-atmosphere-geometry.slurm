@@ -16,4 +16,4 @@ set +a
 # Ensure the .asdf file is output to the base directory
 cd $IMPISH_OUT_BASE
 source $PYTHON_VENV/bin/activate
-python $ATM_SCRIPTS/build_atmosphere.py $ATMOSPHERIC_DENSITIES_META
+python $ATM_SCRIPTS/build_atmosphere.py $ATM_DENSITIES_META
