@@ -51,12 +51,16 @@ echo "/gps/ene/max $((e + DE)) keV" >> $mac
 echo "/run/printProgress $((ATM_NUM_PRIMARIES / 20))" >> $mac
 echo "/run/beamOn $ATM_NUM_PRIMARIES" >> $mac
 
+# Copy the metadata file over to the working directory
+cd $mydir
+cp "$ATM_GEOMETRY_DIR/partial-macro.mac" .
+
 export GEANT4_NUM_CORES=16
 "$IMPISH_G4_EXECUTABLE" "$mydir/config.file" meta.json "$mydir/macro.mac"
 
 # After run is done, copy output data back onto main network storage
-cd $mydir
 echo "compressing g4 output"
 outfn="$stem.tar.gz"
 tar -czvf "$outfn" *
+mkdir -p "$ATM_OUTPUTS"
 rsync -av "$outfn" "$ATM_OUTPUTS/"
