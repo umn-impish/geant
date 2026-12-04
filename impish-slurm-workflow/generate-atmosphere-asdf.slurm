@@ -11,3 +11,12 @@ set -a
 source setup.env
 set +a
 
+source $PYTHON_VENV/bin/activate
+python "$ANALYTICAL_DIREC/projects/impish-piggyback/mass_fractions.py" \
+    -t $OBS_TIME \
+    -l $IMPISH_LATITUDE \
+    -ll $IMPISH_LONGITUDE \
+    -s $DELTA_ALTITUDE \
+    -a $STARTING_ALTITUDE \
+    -A $ENDING_ALTITUDE \
+    -f "$ATM_DENSITIES_META"
