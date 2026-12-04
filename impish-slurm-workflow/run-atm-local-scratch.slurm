@@ -52,7 +52,7 @@ echo "/run/printProgress $((ATM_NUM_PRIMARIES / 20))" >> $mac
 echo "/run/beamOn $ATM_NUM_PRIMARIES" >> $mac
 
 export GEANT4_NUM_CORES=16
-./cadmesh-wrapper "$mydir/config.file" meta.json "$mydir/macro.mac"
+"$IMPISH_G4_EXECUTABLE" "$mydir/config.file" meta.json "$mydir/macro.mac"
 
 # After run is done, copy output data back onto main network storage
 cd $mydir
