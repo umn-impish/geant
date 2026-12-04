@@ -19,7 +19,7 @@ stem="g4-run-$e"
 mydir="/scratch.local/$stem"
 echo "local scratch dir is $mydir"
 rm -rf $mydir
-mkdir $mydir
+mkdir -p $mydir
 
 config="data-dir string $mydir
 save-prefix string atm-resp-$e
@@ -44,21 +44,12 @@ world-z double 1000e6
 "
 echo "$config" > $mydir/config.file
 
-macro="/gps/particle gamma
-# Need to update this depending on the geometry
-/gps/pos/centre 200 0 85 km
-/gps/pos/type Point
-
-/gps/direction -0.866025 0 -0.5
-
-/gps/ene/type Lin
-/gps/ene/gradient 0
-/gps/ene/intercept 1
-/run/printProgress 500000
-/gps/ene/min $e keV
-/gps/ene/max $((e + 1)) keV
-/run/beamOn 10000000"
-echo "$macro" > $mydir/macro.mac
+mac="$mydir/macro.mac"
+cp "$ATM_GEOMETRY_DIR/partial-macro.mac" $mac
+echo "/gps/ene/min $e keV" >> $mac
+echo "/gps/ene/max $((e + DE)) keV" >> $mac
+echo "/run/printProgress $((ATM_NUM_PRIMARIES / 20))" >> $mac
+echo "/run/beamOn $ATM_NUM_PRIMARIES" >> $mac
 
 export GEANT4_NUM_CORES=16
 ./cadmesh-wrapper "$mydir/config.file" meta.json "$mydir/macro.mac"
