@@ -2,7 +2,7 @@
 #SBATCH --time=24:00:00
 #SBATCH --ntasks=1
 #SBATCH --nodes=1
-#SBATCH --tmp=10G
+#SBATCH --tmp=30G
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=8G
 #SBATCH --mail-type=FAIL
@@ -12,8 +12,12 @@ set -euo pipefail
 
 lefte=$1
 
+set -a
+source setup.env
+set +a
+
 # Make output directory if not exist
-outdir="$HOME/g4-histogrammed-runs"
+outdir="$IMPISH_OUT_BASE/g4-histogrammed-runs"
 mkdir -p $outdir
 
 export TMPDIR="/scratch.local/"
@@ -21,15 +25,15 @@ workdir=$(mktemp -d)
 cd $workdir
 # Only grab the first file with the specified left edge, in case
 # there are duplicates for some reason
-target_file=$(ls -1 $HOME/geant4-outputs/g4-run-$lefte-* | head -n1)
+target_file=$(ls -1 $ATM_OUTPUTS/g4-run-$lefte-* | head -n1)
 tar -xzvf $target_file
 
-source $HOME/impish-geant/scripts/.venv/bin/activate
-python $HOME/impish-geant/scripts/atmosphere/histogram_single_run.py \
+source $PYTHON_VENV/bin/activate
+python $ATM_SCRIPTS/histogram_single_run.py \
     --input-direc atm-resp-$lefte*/ \
     --e-min $lefte \
     --e-max $((lefte + 1)) \
-    --num-momentum-bins 100 \
+    --num-momentum-bins $NUM_MOMENTUM_BINS \
     -o .
 
 cp *.asdf $outdir
