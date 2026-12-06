@@ -76,9 +76,10 @@ def main():
         print("done", file)
 
     # Same macro for all of them
+    ninc = int(os.getenv("PAYLOAD_NUM_PRIMARIES") or 10_000_000)
     with open(direc / "macro.mac", "w") as f:
         print("/run/printProgress 10000", file=f)
-        print("/run/beamOn 10000000", file=f)
+        print(f"/run/beamOn {ninc}", file=f)
 
 
 def read_geant_config(fn: pathlib.Path) -> dict[str, object]:

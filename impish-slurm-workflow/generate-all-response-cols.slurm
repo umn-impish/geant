@@ -6,19 +6,34 @@
 #SBATCH --mail-type=FAIL
 #SBATCH --mail-user=sette095@umn.edu
 
-outdir="$HOME/response-columns"
+set -euo pipefail
+set -a
+source setup.env
+set +a
+
+outdir="$RESPONSE_OUT_DIR"
 mkdir -p "$outdir"
 
-cgen_dir="$HOME/payload-central-gen-completed"
-hg_dir="$HOME/g4-histogrammed-runs"
-ninc_payload=10000000
-ninc_atm=10000000
+cgen_dir="$CENTRAL_GEN_OUTPUTS"
+hg_dir="$IMPISH_MOMENTUM_HG_OUT"
+ninc_payload=$PAYLOAD_NUM_PRIMARIES
+ninc_atm=$ATM_NUM_PRIMARIES
 
-# We've been using 1 keV bins throughout the whole process
-for left_edge in {10..299}; do
-    right_edge=$((left_edge + 1))
-    hg_fn="$hg_dir/$left_edge.0-$right_edge.0.asdf"
-    cgen_out_fn="$cgen_dir/completed-$left_edge.0-$right_edge.0.tar.gz"
-    out_col_fn="$outdir/$left_edge-$right_edge-resp.asdf"
+# Need to use `seq` or something like that to account for non-integer DE;
+# kind of an edge case, but whatever
+left_edges=$(seq $LOWER_LEFT_ENERGY_BIN $DE $((UPPER_RIGHT_ENERGY_BIN - DE)))
+right_edges=$(seq $((LOWER_LEFT_ENERGY_BIN + DE)) $DE $UPPER_RIGHT_ENERGY_BIN)
+
+# Convert the string lists into bash arrays
+read -r -a left_edges <<< "$left_edges"
+read -r -a right_edges <<< "$right_edges"
+
+for ((i=0; i<${#left_edges[@]}; i++)); do
+    left_edge="${left_edges[i]}"
+    right_edge="${right_edges[i]}"
+    printf -v fn_stem "%.1f-%.1f" "$left_edge" "$right_edge"
+    hg_fn="$hg_dir/$fn_stem.asdf"
+    cgen_out_fn="$cgen_dir/completed-$fn_stem.tar.gz"
+    out_col_fn="$outdir/$fn_stem-resp.asdf"
     sbatch generate-single-response-col.slurm $hg_fn $cgen_out_fn $ninc_atm $ninc_payload $out_col_fn
 done
