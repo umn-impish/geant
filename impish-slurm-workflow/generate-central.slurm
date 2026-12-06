@@ -11,9 +11,10 @@ set +a
 
 source $PYTHON_VENV/bin/activate
 outdir="$CENTRAL_GEN_BASE"
-mkdir -p $outdir/data-out
 
-config="data-dir string $outdir/data-out
+# Assumes data-out is in current directory:
+# can be in local scratch
+config="data-dir string data-out
 save-prefix string centraldingus
 generator-type string gps
 central-generator-config string dingus

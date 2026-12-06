@@ -8,16 +8,27 @@
 
 set -euo pipefail
 
+set -a
+source setup.env
+set +a
+
 # Of the form runme-XX-YY
 script=$1
 IFS="-" read -ra energies <<< "$script"
 ea="${energies[1]}"
 eb="${energies[2]}"
 
+export TMPDIR="/scratch.local/"
+workdir=$(mktemp -d)
+cd $workdir
+mkdir -p data-out
+
 cores=24
 GEANT4_NUM_CORES=$cores ./$script
 
 cd data-out
 direc=$ea-$eb-*
-tar -czvf "completed-$ea-$eb.tar.gz" $direc
+outf="completed-$ea-$eb.tar.gz"
+tar -czvf $outf $direc
 rm -rf $direc
+rsync -av $outf $CENTRAL_GEN_OUTPUTS
