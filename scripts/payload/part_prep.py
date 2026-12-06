@@ -40,7 +40,7 @@ def main():
     _ = parser.add_argument(
         "-i",
         "--indir",
-        help="input directory, contains STL files exported directly from SolidWorks; file names should have the format: material-name_part-name.STL",
+        help="input directory, contains STL files exported directly from SolidWorks; file names should have the format: material-name_part-name-number.STL",
         type=str,
         default="./raw-models",
     )
