@@ -5,16 +5,42 @@
 #SBATCH --mail-type=FAIL
 #SBATCH --mail-user=sette095@umn.edu
 
-source ../.venv/bin/activate
-outdir="$SHARED/impish-geant/g4-real-full-response"
-rm -rf $outdir
+set -a
+source setup.env
+set +a
+
+source $PYTHON_VENV/bin/activate
+outdir="$CENTRAL_GEN_BASE"
 mkdir -p $outdir/data-out
 
-projdir="$HOME/impish-geant"
+config="data-dir string $outdir/data-out
+save-prefix string centraldingus
+generator-type string gps
+central-generator-config string dingus
+save-each-cryst-hit-momentum bool 0
+save-all-scintillator-positions bool 0
+save-track-identifiers bool 0
+
+save-each-cryst-hit-energy bool 0
+save-sipm-positions bool 0
+save-sipm-energies bool 0
+enable-scintillation bool 0
+
+lyso-attenuation-length double 50.0
+specular-sigma-alpha-deg double 2.0
+
+world-x double 1000
+world-y double 1000
+world-z double 1000
+"
+
+cfg_file="$outdir/sim.cfg.file"
+echo $config > "$cfg_file"
+
 python generate_many_central_gen.py \
     --output-directory "$outdir" \
-    --momentum-hg-direc "$HOME/g4-histogrammed-runs" \
-    --config-fn $projdir/simulation.config.file \
-    --geant-executable $projdir/build/cadmesh-wrapper \
-    --geometry-directory "$HOME/payload"\
-    --polar-rotation -67.0
+    --momentum-hg-direc "$IMPISH_MOMENTUM_HG_OUT" \
+    --config-fn $cfg_file \
+    --geant-executable $IMPISH_G4_EXECUTABLE \
+    --geometry-directory "$PAYLOAD_GEOM_DIR" \
+    --polar-rotation $((IMPISH_POINTING - 90)) # Rotate so the pointing direction is along +z

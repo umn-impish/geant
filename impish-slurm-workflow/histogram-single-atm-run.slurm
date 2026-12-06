@@ -17,7 +17,7 @@ source setup.env
 set +a
 
 # Make output directory if not exist
-outdir="$IMPISH_OUT_BASE/g4-histogrammed-runs"
+outdir="$IMPISH_MOMENTUM_HG_OUT"
 mkdir -p $outdir
 
 export TMPDIR="/scratch.local/"
@@ -34,7 +34,7 @@ python $ATM_SCRIPTS/histogram_single_run.py \
     --e-min $lefte \
     --e-max $((lefte + 1)) \
     --num-momentum-bins $NUM_MOMENTUM_BINS \
-    -o .
+    -o . # Output to current scratch directory
 
 cp *.asdf $outdir
 

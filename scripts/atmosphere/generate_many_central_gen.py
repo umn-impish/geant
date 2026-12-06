@@ -28,11 +28,10 @@ def main():
     exe = pathlib.Path(args.geant_executable).resolve()
     geom_direc = pathlib.Path(args.geometry_directory).resolve()
 
-    # For just the IMPISH flight model
     base_generator_meta = {
-        "bounding_dx_mm": 14 * 25.4,
-        "bounding_dy_mm": 5.64 * 25.4,
-        "bounding_dz_mm": 6.2 * 25.4,
+        "bounding_dx_mm": float(os.getenv("PALOAD_DX") or 14 * 25.4),
+        "bounding_dy_mm": float(os.getenv("PAYLOAD_DY") or 5.64 * 25.4),
+        "bounding_dz_mm": float(os.getenv("PAYLOAD_DZ") or 6.2 * 25.4),
         "polar_rotation_degrees": args.polar_rotation,
     }
 
