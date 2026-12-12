@@ -47,4 +47,4 @@ python "$ATM_SCRIPTS/generate_many_central_gen.py" \
     --config-fn $cfg_file \
     --geant-executable $IMPISH_G4_EXECUTABLE \
     --geometry-directory "$PAYLOAD_GEOM_DIR" \
-    --polar-rotation $((IMPISH_POINTING - 90)) # Rotate so the pointing direction is along +z
+    --polar-rotation $((IMPISH_POINTING_DEG - 90)) # Rotate so the pointing direction is along +z
