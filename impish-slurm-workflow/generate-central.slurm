@@ -5,12 +5,15 @@
 #SBATCH --mail-type=FAIL
 #SBATCH --mail-user=sette095@umn.edu
 
+set -euo pipefail
+
 set -a
 source setup.env
 set +a
 
 source $PYTHON_VENV/bin/activate
 outdir="$CENTRAL_GEN_BASE"
+mkdir -p $outdir
 
 # Assumes data-out is in current directory:
 # can be in local scratch
