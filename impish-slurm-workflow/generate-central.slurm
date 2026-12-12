@@ -41,7 +41,7 @@ world-z double 1000
 cfg_file="$outdir/sim.cfg.file"
 echo $config > "$cfg_file"
 
-python generate_many_central_gen.py \
+python "$ATM_SCRIPTS/generate_many_central_gen.py" \
     --output-directory "$outdir" \
     --momentum-hg-direc "$IMPISH_MOMENTUM_HG_OUT" \
     --config-fn $cfg_file \
