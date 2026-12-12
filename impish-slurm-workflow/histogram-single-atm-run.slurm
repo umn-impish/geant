@@ -25,7 +25,7 @@ workdir=$(mktemp -d)
 cd $workdir
 # Only grab the first file with the specified left edge, in case
 # there are duplicates for some reason
-target_file=$(ls -1 $ATM_OUTPUTS/g4-run-$lefte-* | head -n1)
+target_file=$(ls -1 $ATM_OUTPUTS/g4-run-$lefte* | head -n1)
 tar -xzvf $target_file
 
 source $PYTHON_VENV/bin/activate
