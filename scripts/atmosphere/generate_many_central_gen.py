@@ -41,8 +41,9 @@ def main():
     config_map["save-prefix"] = "central-gen-matrix"
 
     direc.mkdir(exist_ok=True)
-    config_map["data-dir"] = str((direc / "data-out").resolve())
-    (direc / "data-out").mkdir(exist_ok=True)
+    # `data-out` will exist in the local scratch folder
+    config_map["data-dir"] = "data-out"
+
     for file in momentum_direc.iterdir():
         print("working on", file)
         if not file.name.endswith(".asdf"):

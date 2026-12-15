@@ -12,9 +12,11 @@ set -a
 source setup.env
 set +a
 
+mkdir -p $CENTRAL_GEN_OUTPUTS
+
 # Of the form runme-XX-YY
-script=$1
-IFS="-" read -ra energies <<< "$script"
+script="$1"
+IFS="-" read -ra energies <<< $(basename "$script")
 ea="${energies[1]}"
 eb="${energies[2]}"
 
@@ -24,7 +26,7 @@ cd $workdir
 mkdir -p data-out
 
 cores=24
-GEANT4_NUM_CORES=$cores ./$script
+GEANT4_NUM_CORES=$cores "$script"
 
 cd data-out
 direc=$ea-$eb-*

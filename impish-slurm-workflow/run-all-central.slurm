@@ -12,7 +12,7 @@ set +a
 
 mkdir -p $CENTRAL_GEN_OUTPUTS
 
-cd $CENTRAL_GEN_BASE
-for script in runme-*; do
-    sbatch run-single-central-payload.slurm $script
+for script in $CENTRAL_GEN_BASE/runme-*; do
+    echo "script name is $script"
+    sbatch run-single-central-payload.slurm "$script"
 done
