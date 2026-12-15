@@ -30,6 +30,8 @@ All of the slurm scripts should be located in the same directory.
 7. Convert the G4 atmosphere runs into 3D momentum histograms: run `histogram-all-atm-runs.slurm`
 8. Generate the `CentralEventGenerator` metadata files from the 3D momentum histograms: `generate-central.slurm`
 9. Run the energy redistribution matrix simulations: `run-all-central.slurm`
+    - Again, sometimes the Slurm runs get stuck. Verify which have failed,
+      and re-run the ones that failed.
 10. Convert the energy redistribution runs from event lists into response matrices: `generate-all-response-cols.slurm`
 11. Combine the response matrix columns into a single matrix. Just do that locally. Each column is stored as an ASDF file,
    with an entry per detector.

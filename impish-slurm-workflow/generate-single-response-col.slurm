@@ -7,12 +7,12 @@
 #SBATCH --mail-user=sette095@umn.edu
 
 set -euo pipefail
-set +a
-source setup.env
 set -a
+source setup.env
+set +a
 
 source $PYTHON_VENV/bin/activate
-python generate_response_column.py \
+python $ATM_SCRIPTS/generate_response_column.py \
     --input-histogram "$1" \
     --g4-run-gzip "$2" \
     --num-incident-atm "$3" \

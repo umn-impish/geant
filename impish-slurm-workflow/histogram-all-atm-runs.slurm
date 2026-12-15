@@ -7,6 +7,11 @@
 #SBATCH --mail-type=FAIL
 #SBATCH --mail-user=sette095@umn.edu
 
-for e in {10..299}; do
+set -a
+source setup.env
+set +a
+
+edges=$(seq $LOWER_LEFT_ENERGY_BIN $DE $((UPPER_RIGHT_ENERGY_BIN - DE)))
+for e in $edges; do
     sbatch histogram-single-atm-run.slurm $e
 done

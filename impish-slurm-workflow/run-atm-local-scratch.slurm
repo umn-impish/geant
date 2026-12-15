@@ -1,5 +1,5 @@
 #!/bin/bash -l
-#SBATCH --time=2:00:00
+#SBATCH --time=1:00:00
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=8G
@@ -9,9 +9,11 @@
 
 set -euo pipefail
 
+set -a
 source setup.env
+set +a
 
-# The energy of this run is the only positional argument
+# The left energy edge of this run is the only positional argument
 e=$1
 
 # Write data out into a node-local directory

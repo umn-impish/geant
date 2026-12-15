@@ -21,12 +21,10 @@ ninc_atm=$ATM_NUM_PRIMARIES
 
 # Need to use `seq` or something like that to account for non-integer DE;
 # kind of an edge case, but whatever
-left_edges=$(seq $LOWER_LEFT_ENERGY_BIN $DE $((UPPER_RIGHT_ENERGY_BIN - DE)))
-right_edges=$(seq $((LOWER_LEFT_ENERGY_BIN + DE)) $DE $UPPER_RIGHT_ENERGY_BIN)
+mapfile -t left_edges  < <(seq $LOWER_LEFT_ENERGY_BIN $DE $((UPPER_RIGHT_ENERGY_BIN - DE)))
+mapfile -t right_edges < <(seq $((LOWER_LEFT_ENERGY_BIN + DE)) $DE $UPPER_RIGHT_ENERGY_BIN)
 
-# Convert the string lists into bash arrays
-read -r -a left_edges <<< "$left_edges"
-read -r -a right_edges <<< "$right_edges"
+echo "num elts: ${#left_edges[@]}"
 
 for ((i=0; i<${#left_edges[@]}; i++)); do
     left_edge="${left_edges[i]}"
@@ -36,4 +34,5 @@ for ((i=0; i<${#left_edges[@]}; i++)); do
     cgen_out_fn="$cgen_dir/completed-$fn_stem.tar.gz"
     out_col_fn="$outdir/$fn_stem-resp.asdf"
     sbatch generate-single-response-col.slurm $hg_fn $cgen_out_fn $ninc_atm $ninc_payload $out_col_fn
+    break
 done
