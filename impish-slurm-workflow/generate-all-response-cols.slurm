@@ -34,5 +34,4 @@ for ((i=0; i<${#left_edges[@]}; i++)); do
     cgen_out_fn="$cgen_dir/completed-$fn_stem.tar.gz"
     out_col_fn="$outdir/$fn_stem-resp.asdf"
     sbatch generate-single-response-col.slurm $hg_fn $cgen_out_fn $ninc_atm $ninc_payload $out_col_fn
-    break
 done
