@@ -23,7 +23,7 @@ generator-type string gps
 central-generator-config string dingus
 save-each-cryst-hit-momentum bool 0
 save-all-scintillator-positions bool 0
-save-track-identifiers bool 0
+save-track-identifiers bool 1
 
 save-each-cryst-hit-energy bool 0
 save-sipm-positions bool 0
