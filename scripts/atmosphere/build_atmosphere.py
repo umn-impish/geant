@@ -40,7 +40,7 @@ def generate_meta(
     extent = alts[-1] - alts[0]
     placements = (alts - alts[0]) - extent / 2
 
-    outname = os.getenv("ATM_GEOMETRY_DIR") or ("backscatter-atmosphere-" + fracs_file.stem)
+    outname = os.getenv("ATM_GEOMETRY_DIR")
     out_dir = pathlib.Path(outname)
     out_dir.mkdir(exist_ok=True)
     generate_partial_macro(
@@ -144,5 +144,5 @@ if __name__ == "__main__":
         print("Supply the mass fractions .asdf as the sole script argument")
         sys.exit(1)
 
-    elev = float(os.getenv("ATM_ELEVATION") or 30) << u.deg
+    elev = float(os.getenv("SOLAR_ELEVATION_DEG")) << u.deg
     generate_meta(fracs_file, 40, elevation=elev)
