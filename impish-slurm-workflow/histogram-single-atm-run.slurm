@@ -23,18 +23,19 @@ mkdir -p $outdir
 export TMPDIR="/scratch.local/"
 workdir=$(mktemp -d)
 cd $workdir
-# Only grab the first file with the specified left edge, in case
-# there are duplicates for some reason
-target_file=$(ls -1 $ATM_OUTPUTS/g4-run-$lefte* | head -n1)
+target_file=$(ls -1 $ATM_OUTPUTS/g4-run-$lefte.* | head -n1)
+#                                             This "." is important so we get the right bin file. lol
+echo $target_file
 tar -xzvf $target_file
 
 source $PYTHON_VENV/bin/activate
 python $ATM_SCRIPTS/histogram_single_run.py \
     --input-direc atm-resp-$lefte*/ \
     --e-min $lefte \
-    --e-max $((lefte + 1)) \
+    --e-max $((lefte + DE)) \
     --num-momentum-bins $NUM_MOMENTUM_BINS \
-    -o . # Output to current scratch directory
+    -o .
+       # Output to current scratch directory
 
 cp *.asdf $outdir
 
