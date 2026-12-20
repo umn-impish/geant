@@ -23,10 +23,20 @@ All of the slurm scripts should be located in the same directory.
 4. Run `generate-atmosphere-asdf.slurm` 
     - For especially long events, we might need to generate multiple `.asdf`,
       multiple response matrices, and interpolate across them.
-5. Run `generate-atmosphere-geometry.slurm` to turn the atmospheric `.asdf` composition file into metadata + a macro header
+5. Generate an atmosphere geometry, slab or spherical, using the `.asdf` from the previous step.
+   Run `generate-atmosphere-geometry.slurm`.
+    - Option 1: `ATM_GEOMETRY=spherical`.
+      Spherical geometry is technically more accurate, and works for shallow solar elevations (near midnight).
+      An angularly-symmetric atmosphere is assumed (variations only along the spherical radius).
+      This should be accurate enough for X-ray response calculations.
+    - Option 2: `ATM_GEOMETRY=slab`.
+      This generates a "slab" geometry like in [Pendleton+1994](https://doi.org/10.1086/175233).
+      This works OK near solar noon, but is not good for steep inclinations,
+      and is technically not correct because it neglects curvature.
 6. Run the atmospheric simulation for selected solar altitude: `run-all-atm.slurm`.
     - Sometimes the runs get stuck due a navigation error. Check Slurm logs (emails)
       for failed runs and re-run the failed runs: `sbatch run-atm-local-scratch.slurm <left ebin>`
+    - Check for bad runs by (e.g.) `for edge in {10..250}; do echo -n "$edge: "; ls g4-run-$edge.tar.gz; done`
 7. Convert the G4 atmosphere runs into 3D momentum histograms: run `histogram-all-atm-runs.slurm`
 8. Generate the `CentralEventGenerator` metadata files from the 3D momentum histograms: `generate-central.slurm`
 9. Run the energy redistribution matrix simulations: `run-all-central.slurm`
