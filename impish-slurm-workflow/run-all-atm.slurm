@@ -10,7 +10,7 @@ set -a
 source setup.env
 set +a
 
-edges=$(seq $LOWER_LEFT_ENERGY_BIN $DE $((UPPER_RIGHT_ENERGY_BIN - DE)))
+edges=$(seq $LOWER_LEFT_ENERGY_BIN $DE $(echo "$UPPER_RIGHT_ENERGY_BIN - $DE" | bc))
 for lowedge in $edges; do
     sbatch run-atm-local-scratch.slurm $lowedge
 done
