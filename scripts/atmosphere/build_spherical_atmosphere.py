@@ -87,12 +87,16 @@ def generate_meta(
 
     thicknesses = np.diff(alts.to_value(u.km))
     if not np.allclose(thicknesses, thicknesses[0]):
-        raise ValueError("Expected uniform altitude spacing in fracs_file.")
+        raise ValueError("Expected uniform altitude spacing")
     shell_dr = thicknesses[0] << u.km
 
     det_thick = 10 << u.meter
     r_earth = R_earth.to(u.km)
-    r_starts = r_earth + alts
+    # The NRLMSIS runs are valid for slab midpoints ...
+    r_mids = r_earth + alts
+    # ... but the geometry dictates spherical shells,
+    # which start at (mid - dr/2)
+    r_starts = r_mids - shell_dr / 2
     toa_radius = r_starts[-1] + shell_dr + det_thick
 
     elements = [c for c in shell_data.colnames if c not in {"altitude", "density"}]
@@ -101,7 +105,7 @@ def generate_meta(
     out_dir.mkdir(parents=True, exist_ok=True)
     write_partial_macro(
         out_dir=out_dir,
-        target_radius=r_starts[target_idx],
+        target_radius=r_mids[target_idx],
         toa_radius=toa_radius,
         elevation=elevation,
         strip_half_deg=strip_half_deg,
@@ -157,7 +161,7 @@ def generate_meta(
             "color": [0.8, 0.8, 0.8, 0.01],
         }
 
-    # Narrow spherical-annulus detector centered at solar zenith theta_0 across all azimuths.
+    # Narrow spherical zone detector centered at solar zenith theta_0 across all azimuths.
     theta_0_deg = 90.0 - float(elevation.to_value(u.deg))
     det_theta_start = float(np.deg2rad(max(0.0, theta_0_deg - strip_half_deg)))
     det_theta_end = float(np.deg2rad(min(180.0, theta_0_deg + strip_half_deg)))
