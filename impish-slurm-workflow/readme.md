@@ -32,7 +32,9 @@ All of the slurm scripts should be located in the same directory.
     - Option 2: `ATM_GEOMETRY=slab`.
       This generates a "slab" geometry like in [Pendleton+1994](https://doi.org/10.1086/175233).
       This works OK near solar noon, but is not good for steep inclinations,
-      and is technically not correct because it neglects curvature.
+      and is technically not correct because it neglects curvature,
+      which can lead to altitude deviations of ~50km near the center of the slab
+      relative to a spherical shell model.
 6. Run the atmospheric simulation for selected solar altitude: `run-all-atm.slurm`.
     - Sometimes the runs get stuck due a navigation error. Check Slurm logs (emails)
       for failed runs and re-run the failed runs: `sbatch run-atm-local-scratch.slurm <left ebin>`

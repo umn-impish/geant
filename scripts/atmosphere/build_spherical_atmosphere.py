@@ -12,6 +12,15 @@ from astropy import table as atab
 from astropy import units as u
 from astropy.constants import R_earth
 
+REQ_ENVARS = (
+    kALT := "IMPISH_ALTITUDE",
+    kELEV := "SOLAR_ELEVATION_DEG",
+    kGEOM_DIR := "ATM_GEOMETRY_DIR",
+    kDET_STRIP_HALF := "ATM_DET_STRIP_HALF_DEG",
+    kANNULUS_PAD := "ATM_ANNULUS_PAD_DEG",
+    kATM_SPHERICAL_GEOM_META_FN := "ATM_SPHERICAL_GEOMETRY_META_FN",
+)
+
 
 def compute_annulus_bounds(
     target_radius: u.Quantity[u.km],
@@ -76,7 +85,7 @@ def write_partial_macro(
 def generate_meta(
     fracs_file: pathlib.Path,
     target_altitude_km: float,
-    elevation: u.Quantity[u.deg],
+    elevation: float,
     out_dir: pathlib.Path,
     strip_half_deg: float,
     pad_deg: float,
@@ -105,9 +114,9 @@ def generate_meta(
     out_dir.mkdir(parents=True, exist_ok=True)
     write_partial_macro(
         out_dir=out_dir,
-        target_radius=r_mids[target_idx],
+        target_radius=target_altitude_km + r_earth,
         toa_radius=toa_radius,
-        elevation=elevation,
+        elevation=elevation << u.deg,
         strip_half_deg=strip_half_deg,
         pad_deg=pad_deg,
     )
@@ -186,34 +195,54 @@ def generate_meta(
         json.dumps(meta, indent=2) + "\n", encoding="utf-8"
     )
 
-
-def main() -> None:
-    req_envars = (
-        elev := "SOLAR_ELEVATION_DEG",
-        alt := "IMPISH_ALTITUDE",
-        geom_dir := "ATM_GEOMETRY_DIR",
-        det_strip_half_deg := "ATM_DET_STRIP_HALF_DEG",
-        annulus_pad := "ATM_ANNULUS_PAD_DEG",
+    theta_0_deg, _, _, b_min_km, b_max_km = compute_annulus_bounds(
+        target_radius=target_altitude_km + r_earth,
+        toa_radius=toa_radius,
+        elevation=elevation,
+        strip_half_deg=strip_half_deg,
+        pad_deg=pad_deg,
     )
 
+    # Some sphere geometry parameters need to be exported for
+    # normalization down the line.
+    norm_params = {
+        "b_min_km": b_min_km,
+        "b_max_km": b_max_km,
+        "theta_0_deg": theta_0_deg,
+        "strip_half_deg": strip_half_deg,
+    }
+    pathlib.Path(kATM_SPHERICAL_GEOM_META_FN).write_text(
+        json.dumps(norm_params, indent=2) + "\n", encoding="utf-8"
+    )
+
+
+def load_envars() -> dict[str, float | str]:
+    # Test that the variables are present
+    for k in REQ_ENVARS:
+        _ = os.environ[k]
+
+    return {
+        "target_altitude_km": float(os.environ[kALT]),
+        "elevation": float(os.environ[kELEV]),
+        "out_dir": float(os.environ[kGEOM_DIR]),
+        "strip_half_deg": float(os.environ[kDET_STRIP_HALF]),
+        "pad_deg": float(os.environ[kANNULUS_PAD]),
+    }
+
+
+def main() -> None:
     def fail():
         sys.exit(
             f"Usage: python {sys.argv[0]} <mass_fractions_file>;\n"
-            "Required envars: " + ", ".join(req_envars)
+            "Required envars: " + ", ".join(REQ_ENVARS)
         )
 
     if len(sys.argv) != 2:
         fail()
 
     try:
-        generate_meta(
-            fracs_file=pathlib.Path(sys.argv[1]),
-            target_altitude_km=float(os.environ[alt]),
-            elevation=float(os.environ[elev]) << u.deg,
-            out_dir=pathlib.Path(os.environ[geom_dir]),
-            strip_half_deg=float(os.environ[det_strip_half_deg]),
-            pad_deg=float(os.environ[annulus_pad]),
-        )
+        evs = load_envars()
+        generate_meta(fracs_file=pathlib.Path(sys.argv[1]), **evs)
     except KeyError as e:
         print(f"** Missing envar: {e.args[0]}", file=sys.stderr)
         fail()

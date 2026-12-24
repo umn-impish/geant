@@ -15,6 +15,4 @@ source $PYTHON_VENV/bin/activate
 python $ATM_SCRIPTS/generate_response_column.py \
     --input-histogram "$1" \
     --g4-run-gzip "$2" \
-    --num-incident-atm "$3" \
-    --num-incident-payload "$4" \
-    --output-file "$5"
+    --output-file "$3"

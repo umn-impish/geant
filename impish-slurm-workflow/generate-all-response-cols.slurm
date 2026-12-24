@@ -16,8 +16,6 @@ mkdir -p "$outdir"
 
 cgen_dir="$CENTRAL_GEN_OUTPUTS"
 hg_dir="$IMPISH_MOMENTUM_HG_OUT"
-ninc_payload=$PAYLOAD_NUM_PRIMARIES
-ninc_atm=$ATM_NUM_PRIMARIES
 
 # Need to use `seq` or something like that to account for non-integer DE;
 # kind of an edge case, but whatever
@@ -33,5 +31,5 @@ for ((i=0; i<${#left_edges[@]}; i++)); do
     hg_fn="$hg_dir/$fn_stem.asdf"
     cgen_out_fn="$cgen_dir/completed-$fn_stem.tar.gz"
     out_col_fn="$outdir/$fn_stem-resp.asdf"
-    sbatch generate-single-response-col.slurm $hg_fn $cgen_out_fn $ninc_atm $ninc_payload $out_col_fn
+    sbatch generate-single-response-col.slurm $hg_fn $cgen_out_fn $out_col_fn
 done
