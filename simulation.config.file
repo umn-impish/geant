@@ -1,8 +1,10 @@
 # the directory to save files to
 # absolute or relative path
 data-dir string data-out
+
 # prefix the folders saved
-save-prefix string test-central-approach
+save-prefix string pfx
+
 # Usually want to use the GPS,
 # unless you are producing a full response matrix.
 # Options: gps, central-generator
@@ -11,22 +13,18 @@ generator-type string gps
 # Required for the CentralEventGenerator
 central-generator-config string nothing
 
-save-each-cryst-hit-energy bool 0
-save-each-cryst-hit-momentum bool 0
-save-all-scintillator-positions bool 0
-save-sipm-positions bool 0
-save-sipm-energies bool 0
-# Whether or not we want to save the track and event ids
-# for hits that are made
-save-track-identifiers bool 0
-
-enable-scintillation bool 0
+enable-scintillation bool 1
 specular-sigma-alpha-deg double 2
 
 # World volume parameters (in units of mm, aka native G4 units)
-world-x double 1000
-world-y double 1000
-world-z double 1000
+# Huge world for glove simulations
+# world-x double 3e10
+# world-y double 3e10
+# world-z double 3e10
+# Small world for small simulations
+world-x double 200
+world-y double 200
+world-z double 200
 
 # Geometric configurations are set via JSON
 # metadata which is passed to DetectorConstruction

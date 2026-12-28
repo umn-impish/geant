@@ -54,7 +54,7 @@ void PrimaryGeneratorAction::GeneratePrimaries(G4Event *evt) {
   std::visit(overloaded{[evt](std::unique_ptr<G4GeneralParticleSource> &g) {
                           g->GeneratePrimaryVertex(evt);
                           Analysis::instance().addPrimaryInfo(
-                              {g->GetParticleEnergy(), -1, evt->GetEventID()});
+                              {g->GetParticleEnergy(), -1 * cm2, evt->GetEventID()});
                         },
                         [evt](std::unique_ptr<CentralEventGenerator> &g) {
                           g->GeneratePrimaryVertex(evt);

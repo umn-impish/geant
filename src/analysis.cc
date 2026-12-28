@@ -1,7 +1,6 @@
 #include <chrono>
 #include <ctime>
 #include <filesystem>
-#include <numeric>
 #include <sstream>
 #include <string>
 
@@ -20,13 +19,6 @@
 namespace {
 G4Mutex dataMux = G4MUTEX_INITIALIZER;
 
-static const G4String kSPEC_IN = "spec-in";
-static const G4String kCRYST_OUT = "cryst-out";
-static const G4String kSIPM_OUT = "sipm-out";
-static const G4String kSCINT_OUT = "scint-phots-out";
-static const G4String kSIPM_ENGS_OUT = "sipm-energies-out";
-static const G4String kCONFIG_OUT = "simulation-configuration";
-
 static std::string genBaseSubfolder(std::uint64_t milliz) {
   static const std::size_t TIME_FMT_LEN = 256;
   static std::array<char, TIME_FMT_LEN> tmFmtAry;
@@ -42,13 +34,11 @@ static std::string genBaseSubfolder(std::uint64_t milliz) {
 uint32_t Analysis::runNumber = 0;
 
 Analysis::Analysis()
-    : crystOut(kCRYST_OUT, false), specIn(kSPEC_IN, false),
-      siOut(kSIPM_OUT, false), siEngOut(kSIPM_ENGS_OUT, false),
-      scintOut(kSCINT_OUT, false), cfgOut(kCONFIG_OUT, false) {
-  const auto &igc = GlobalConfigs::instance();
-  saveSiEnergies = igc.configOption<bool>("save-sipm-energies");
-  saveSiPositions = igc.configOption<bool>("save-sipm-positions");
-  wrappers = {&crystOut, &specIn, &siOut, &siEngOut, &scintOut, &cfgOut};
+    : crystOut("cryst-out", false), passthruOut("passthru-out", false),
+      specIn("spec-in", false), siOut("sipm-out", false),
+      scintOut("scint-phots-out", false),
+      cfgOut("simulation-configuration", false) {
+  wrappers = {&crystOut, &passthruOut, &specIn, &siOut, &scintOut, &cfgOut};
 }
 
 Analysis &Analysis::instance() {
@@ -135,23 +125,25 @@ void Analysis::processHitCollection(const G4VHitsCollection *hc) {
     saveSiHits(vec);
   } else if (testHit->hitType() == VirtualHit::HitType::Crystal) {
     saveCrystalHits(vec);
+  } else if (testHit->hitType() == VirtualHit::HitType::Passthru) {
+    savePassthruHits(vec);
   } else {
     G4Exception("src/Analysis.cc processHitCollection", "", FatalException,
                 "unrecognized hit. what?");
   }
 }
 
-void Analysis::addPrimaryInfo(struct PrimaryInfo &&inf) {
+void Analysis::addPrimaryInfo(PrimaryInfo &&inf) {
   G4AutoLock l(&dataMux);
   primariesChunk.push_back(inf);
 }
 
+/// Save a chunk of the incident spectrum.
+/// Output format, per line: (track ID, energy, projected area of detector (-1
+/// if unused))
 void Analysis::saveIncidentSpectrumChunk() {
-  for (auto const &[energy, area, id] : primariesChunk) {
-    if (GlobalConfigs::instance().configOption<bool>(
-            "save-track-identifiers")) {
-      specIn.file() << id << ' ';
-    }
+  for (auto const &[energy, area, evt_id] : primariesChunk) {
+    specIn.file() << evt_id << ' ';
     specIn.file() << energy / keV;
     specIn.file() << ' ' << area / cm2;
     specIn.file() << std::endl;
@@ -164,77 +156,55 @@ void Analysis::printSiHits(const std::vector<VirtualHit *> *vec) {
   G4cout.flush();
 }
 
+/// Save the crystal hits out into a text file.
+/// Format: (track ID, event ID, x, y, z, E for hit)
+/// Changed ~Dec 2026: we have no options to sum across total energy dep,
+/// momentum per hit, etc., just to keep the code simple.
+/// Can add that back if we want.
 void Analysis::saveCrystalHits(const std::vector<VirtualHit *> *vec) {
-  const auto &igc = GlobalConfigs::instance();
-  auto saveAllScintPos =
-      igc.configOption<bool>("save-all-scintillator-positions");
-  auto saveEachHitEnergy = igc.configOption<bool>("save-each-cryst-hit-energy");
-  auto saveEachHitMomentum =
-      igc.configOption<bool>("save-each-cryst-hit-momentum");
-
-  std::vector<G4double> deposits;
-  std::vector<G4ThreeVector> positions, momenta;
-
   for (const auto &h : *vec) {
-    auto *niceHit = static_cast<CrystalHit *>(h);
-    auto curEng = niceHit->peekDepositedEnergy();
-    auto pos = niceHit->peekPosition();
-    deposits.push_back(curEng);
-    positions.push_back(pos);
-    momenta.push_back(niceHit->peekMomentum());
-    if (igc.configOption<bool>("save-track-identifiers")) {
-      // Event and track IDs get written for all hits in current collection
-      crystOut.file() << niceHit->eventId << '|' << niceHit->trackId << ' ';
-    }
+    auto hit = static_cast<CrystalHit *>(h);
+    auto r = hit->position;
+    crystOut.file() << '(' << hit->eventId << ',' << hit->trackId << ','
+                    << r.x() / mm << ',' << r.y() / mm << ',' << r.z() / mm
+                    << ',' << hit->depositedEnergy / keV << ") ";
   }
-
-  if (!saveEachHitEnergy) {
-    double sum = std::accumulate(deposits.begin(), deposits.end(), 0.);
-    crystOut.file() << (sum / keV);
-  }
-  if (saveAllScintPos || saveEachHitEnergy) {
-    // Print the energy per hit along with each position
-    for (std::size_t i = 0; i < positions.size(); ++i) {
-      auto e = deposits[i];
-      auto pos = positions[i];
-      crystOut.file() << " (" << pos.x() / mm << ',' << pos.y() / mm << ','
-                      << pos.z() / mm << ',' << e / keV << ')';
-    }
-  } else if (!positions.empty()) {
-    // Only print the first position of the hit
-    crystOut.file() << ' ' << positions.front();
-  }
-
-  if (saveEachHitMomentum) {
-    for (const auto &momentum : momenta) {
-      crystOut.file() << ' ' << momentum;
-    }
-  }
-
   crystOut.file() << std::endl;
 }
 
+/// Save the gamma hits from a passthru detector to the appropriate file.
+/// The output format is (event ID, track ID, x, y, z, px, py, pz, track_len)
+/// where |p| = E/c,
+/// and track_len is the length (mm) of the track inside the passthru detector.
+void Analysis::savePassthruHits(const std::vector<VirtualHit *> *hits_vec) {
+  // Write out the track identifiers,
+  // and save position + momentum information
+  for (const auto &hit : *hits_vec) {
+    auto pthit = static_cast<const PassthruHit *>(hit);
+    const auto r = pthit->position;
+    // Momentum here is already the full particle momentum;
+    // assuming a photon, it is the total energy multiplied by the direction.
+    const auto p = pthit->momentum;
+    passthruOut.file() << '(' << pthit->eventId << ',' << pthit->trackId << ','
+                       << r.x() / mm << ',' << r.y() / mm << ',' << r.z() / mm
+                       << ',' << p.x() / keV << ',' << p.y() / keV << ','
+                       << p.z() / keV << ',' << pthit->track_length / mm
+                       << ") ";
+  }
+  passthruOut.file() << std::endl;
+}
+
+/// Save the (x, y, z, time of arrival) for each hit on a SiPM
+/// from an optical photon.
 void Analysis::saveSiHits(const std::vector<VirtualHit *> *vec) {
-  siOut.file() << vec->size();
-  if (saveSiPositions) {
-    for (const auto *h : *vec) {
-      const auto &p = h->peekPosition();
-      const auto tofa = h->peekArrivalTime();
-      siOut.file() << " (" << p.x() / mm << ',' << p.y() / mm << ','
-                   << p.z() / mm << ',' << tofa / ns << ')';
-    }
+  for (const auto *h : *vec) {
+    const auto *hit = static_cast<const SiHit *>(h);
+    const auto &r = hit->position;
+    const auto tofa = hit->arrivalTime;
+    siOut.file() << "(" << r.x() / mm << ',' << r.y() / mm << ',' << r.z() / mm
+                 << ',' << tofa / ns << ") ";
   }
   siOut.file() << std::endl;
-
-  if (saveSiEnergies) {
-    siEngOut.file() << vec->size() << ' ';
-    for (const auto *h : *vec) {
-      const auto *nice = static_cast<const SiHit *>(h);
-      const double e = nice->peekDepositedEnergy() / eV;
-      siEngOut.file() << e << ' ';
-    }
-    siEngOut.file() << std::endl;
-  }
 }
 
 void Analysis::saveScintillated(std::size_t num) {

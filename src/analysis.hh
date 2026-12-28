@@ -16,7 +16,7 @@ class VirtualHit;
 struct PrimaryInfo {
   double energy;
   double area;
-  G4int id;
+  G4int evt_id;
 };
 
 class AnalysisFileWrapper {
@@ -60,23 +60,15 @@ private:
   void processEvent(const G4Event *evt);
   void processHitCollection(const G4VHitsCollection *hc);
   void saveCrystalHits(const std::vector<VirtualHit *> *vec);
+  void savePassthruHits(const std::vector<VirtualHit *> *vec);
   void saveIncidentSpectrumChunk();
   void saveConfig();
 
   void printSiHits(const std::vector<VirtualHit *> *vec);
   void saveSiHits(const std::vector<VirtualHit *> *vec);
 
-  bool saveSiEnergies;
-  bool saveSiPositions;
-
   std::vector<PrimaryInfo> primariesChunk;
 
-  using fw = AnalysisFileWrapper;
-  fw crystOut;
-  fw specIn;
-  fw siOut;
-  fw siEngOut;
-  fw scintOut;
-  fw cfgOut;
-  std::vector<fw *> wrappers;
+  AnalysisFileWrapper crystOut, passthruOut, specIn, siOut, scintOut, cfgOut;
+  std::vector<AnalysisFileWrapper *> wrappers;
 };

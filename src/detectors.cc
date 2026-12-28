@@ -50,8 +50,7 @@ void SiSensitiveDetector::processOptical(const G4Step *step) {
   // LocalTime is the time since the track was created;
   // GlobalTime is the time since the event started.
   auto t = step->GetPostStepPoint()->GetLocalTime();
-  auto p = step->GetPreStepPoint()->GetMomentumDirection();
-  auto *hit = new SiHit(pos, p, t, edep);
+  auto *hit = new SiHit(pos, t, edep);
   hitsCollection->insert(hit);
 }
 
@@ -85,12 +84,11 @@ G4bool CrystalSensitiveDetector::ProcessHits(G4Step *step,
     return false;
 
   G4ThreeVector pos = step->GetPostStepPoint()->GetPosition();
-  auto p = step->GetPreStepPoint()->GetMomentumDirection();
 
   auto trackId = step->GetTrack()->GetTrackID();
   auto evtId = G4RunManager::GetRunManager()->GetCurrentEvent()->GetEventID();
 
-  auto *hit = new CrystalHit(depositedEnergy, pos, p, trackId, evtId);
+  auto *hit = new CrystalHit(depositedEnergy, pos, trackId, evtId);
 
   hitsCollection->insert(hit);
   return true;
@@ -128,14 +126,14 @@ G4bool PerfectSensitiveDetector::ProcessHits(G4Step *step,
     return false;
   }
 
-  auto energy = prePoint->GetKineticEnergy();
   G4ThreeVector pos = prePoint->GetPosition();
-  auto momentum = prePoint->GetMomentumDirection();
+  auto momentum = prePoint->GetMomentum();
 
   auto trackId = step->GetTrack()->GetTrackID();
   auto evtId = G4RunManager::GetRunManager()->GetCurrentEvent()->GetEventID();
 
-  auto *hit = new CrystalHit(energy, pos, momentum, trackId, evtId);
+  auto *hit =
+      new PerfectHit(pos, momentum, step->GetStepLength(), trackId, evtId);
   hitsCollection->insert(hit);
 
   return true;
@@ -159,27 +157,25 @@ void PassthroughSensitiveDetector::Initialize(G4HCofThisEvent *hcote) {
 
 G4bool PassthroughSensitiveDetector::ProcessHits(G4Step *step,
                                                  G4TouchableHistory *) {
-  auto prePoint = step->GetPreStepPoint();
-  if (prePoint->GetStepStatus() != fGeomBoundary ||
-      !step->IsFirstStepInVolume()) {
-    // Ignore secondaries inside the sensitive detector,
-    // or anything that is leaving
-    return false;
-  }
-
   if (step->GetTrack()->GetDefinition() != G4Gamma::Definition()) {
     return false;
   }
 
-  auto energy = prePoint->GetKineticEnergy();
-  G4ThreeVector pos = prePoint->GetPosition();
-  auto momentum = prePoint->GetMomentumDirection();
+  const auto incoming = step->IsFirstStepInVolume();
+  if (!incoming) {
+    return false;
+  }
 
-  auto evtId = G4RunManager::GetRunManager()->GetCurrentEvent()->GetEventID();
-  auto trackId = step->GetTrack()->GetTrackID();
+  const auto evtId =
+      G4RunManager::GetRunManager()->GetCurrentEvent()->GetEventID();
+  const auto trackId = step->GetTrack()->GetTrackID();
 
-  auto *hit = new CrystalHit(energy, pos, momentum, trackId, evtId);
-  hitsCollection->insert(hit);
+  const auto *pre = step->GetPreStepPoint();
+  const auto *post = step->GetPostStepPoint();
+  const auto pos = (pre->GetPosition() + post->GetPosition()) / 2;
+  const auto len = step->GetStepLength();
+  hitsCollection->insert(
+      new PassthruHit(pos, pre->GetMomentum(), len, trackId, evtId));
 
   return true;
 }
