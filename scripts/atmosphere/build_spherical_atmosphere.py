@@ -9,8 +9,8 @@ from typing import cast
 
 import numpy as np
 from astropy import table as atab
-from astropy import units as u
 from astropy.constants import R_earth
+from astropy.units import cm, g, km
 
 REQ_ENVARS = (
     kALT := "IMPISH_ALTITUDE",
@@ -23,19 +23,19 @@ REQ_ENVARS = (
 
 
 def compute_annulus_bounds(
-    target_radius: u.Quantity[u.km],
-    toa_radius: u.Quantity[u.km],
-    elevation: u.Quantity[u.deg],
+    target_radius: float,
+    toa_radius: float,
+    elevation: float,
     strip_half_deg: float,
     pad_deg: float,
 ) -> tuple[float, float, float, float, float]:
     """Return (theta_0_deg, th_min_deg, th_max_deg, b_min_km, b_max_km)."""
-    theta_0_deg = 90.0 - elevation.to_value(u.deg)
+    theta_0_deg = 90.0 - elevation
     th_min_deg = max(0.0, theta_0_deg - strip_half_deg - pad_deg)
     th_max_deg = min(90.0, theta_0_deg + strip_half_deg + pad_deg)
 
-    r_target = target_radius.to_value(u.km)
-    r_toa = toa_radius.to_value(u.km)
+    r_target = target_radius
+    r_toa = toa_radius
 
     b_min_km = float(r_target * np.sin(np.deg2rad(th_min_deg)))
     b_max_km = float(r_toa * np.sin(np.deg2rad(th_max_deg)))
@@ -44,9 +44,9 @@ def compute_annulus_bounds(
 
 def write_partial_macro(
     out_dir: pathlib.Path,
-    target_radius: u.Quantity[u.km],
-    toa_radius: u.Quantity[u.km],
-    elevation: u.Quantity[u.deg],
+    target_radius: float,
+    toa_radius: float,
+    elevation: float,
     strip_half_deg: float,
     pad_deg: float,
 ) -> None:
@@ -58,13 +58,13 @@ def write_partial_macro(
         strip_half_deg=strip_half_deg,
         pad_deg=pad_deg,
     )
-    r_toa_km = float(toa_radius.to_value(u.km))
+    r_toa_km = toa_radius
     # Place the source plane strictly outside the outer atmospheric shell at b_min.
     z_src_km = float(np.sqrt(max(0.0, r_toa_km**2 - b_min_km**2))) + 10.0
 
     macro_text = inspect.cleandoc(
         f"""
-        # elevation={elevation.to_value(u.deg):.2f} deg, zenith={theta_0_deg:.2f} deg
+        # elevation={elevation:.2f} deg, zenith={theta_0_deg:.2f} deg
         # padded_theta=[{th_min_deg:.2f}, {th_max_deg:.2f}] deg, strip_half={strip_half_deg:.2f} deg
         # b_range=[{b_min_km:.2f}, {b_max_km:.2f}] km
         /gps/particle gamma
@@ -92,15 +92,15 @@ def generate_meta(
 ) -> None:
     """Generate full-Earth + spherical atmosphere meta.json and partial-macro.mac."""
     shell_data = cast(atab.QTable, atab.QTable.read(fracs_file))
-    alts = shell_data["altitude"].to(u.km)
+    alts = shell_data["altitude"].to(km).value
 
-    thicknesses = np.diff(alts.to_value(u.km))
+    thicknesses = np.diff(alts)
     if not np.allclose(thicknesses, thicknesses[0]):
         raise ValueError("Expected uniform altitude spacing")
-    shell_dr = thicknesses[0] << u.km
+    shell_dr = thicknesses[0]
 
-    det_thick = 10 << u.meter
-    r_earth = R_earth.to(u.km)
+    det_thick = 10 / 1000
+    r_earth = R_earth.to(km).value
     # The NRLMSIS runs are valid for slab midpoints ...
     r_mids = r_earth + alts
     # ... but the geometry dictates spherical shells,
@@ -109,14 +109,14 @@ def generate_meta(
     toa_radius = r_starts[-1] + shell_dr + det_thick
 
     elements = [c for c in shell_data.colnames if c not in {"altitude", "density"}]
-    target_idx = int(np.argmin(np.abs(alts.to_value(u.km) - target_altitude_km)))
+    target_idx = int(np.argmin(np.abs(alts - target_altitude_km)))
 
     out_dir.mkdir(parents=True, exist_ok=True)
     write_partial_macro(
         out_dir=out_dir,
         target_radius=target_altitude_km + r_earth,
         toa_radius=toa_radius,
-        elevation=elevation << u.deg,
+        elevation=elevation,
         strip_half_deg=strip_half_deg,
         pad_deg=pad_deg,
     )
@@ -130,7 +130,7 @@ def generate_meta(
             "primitive_type": "sphere",
             "type": "passive",
             "r_min": 0.0,
-            "r_max": float(r_earth.to_value(u.mm)),
+            "r_max": r_earth * 1e6,
             "phi_start": 0.0,
             "delta_phi": full_phi,
             "theta_start": 0.0,
@@ -147,22 +147,22 @@ def generate_meta(
         total = sum(raw_fracs.values())
         components = {k: v / total for k, v in raw_fracs.items()}
 
-        det_r_delta = det_thick if i >= target_idx else 0.0 << u.km
+        det_r_delta = det_thick if i >= target_idx else 0.0
         r_i = r_starts[i]
         key = f"shell{i}"
 
         meta[key] = {
             "primitive_type": "sphere",
             "type": "passive",
-            "r_min": float((r_i + det_r_delta).to_value(u.mm)),
-            "r_max": float((r_i + shell_dr + det_r_delta).to_value(u.mm)),
+            "r_min": 1e6 * (r_i + det_r_delta),
+            "r_max": 1e6 * (r_i + shell_dr + det_r_delta),
             "phi_start": 0.0,
             "delta_phi": full_phi,
             "theta_start": 0.0,
             "delta_theta": full_theta,
             "material": key,
             key: {
-                "density": float(row["density"].to_value(u.g / u.cm**3)),
+                "density": float(row["density"].to_value(g / cm**3)),
                 "components": components,
             },
             "euler_rotation": zero_vec,
@@ -171,7 +171,7 @@ def generate_meta(
         }
 
     # Narrow spherical zone detector centered at solar zenith theta_0 across all azimuths.
-    theta_0_deg = 90.0 - float(elevation.to_value(u.deg))
+    theta_0_deg = 90.0 - elevation
     det_theta_start = float(np.deg2rad(max(0.0, theta_0_deg - strip_half_deg)))
     det_theta_end = float(np.deg2rad(min(180.0, theta_0_deg + strip_half_deg)))
 
@@ -180,8 +180,8 @@ def generate_meta(
         "material": "G4_Galactic",
         "type": "passthru_detector",
         "primitive_type": "sphere",
-        "r_min": float(det_r_min.to_value(u.mm)),
-        "r_max": float((det_r_min + det_thick).to_value(u.mm)),
+        "r_min": 1e6 * det_r_min,
+        "r_max": 1e6 * (det_r_min + det_thick),
         "phi_start": 0.0,
         "delta_phi": full_phi,
         "theta_start": det_theta_start,
@@ -211,12 +211,12 @@ def generate_meta(
         "theta_0_deg": theta_0_deg,
         "strip_half_deg": strip_half_deg,
     }
-    pathlib.Path(kATM_SPHERICAL_GEOM_META_FN).write_text(
+    pathlib.Path(os.environ[kATM_SPHERICAL_GEOM_META_FN]).write_text(
         json.dumps(norm_params, indent=2) + "\n", encoding="utf-8"
     )
 
 
-def load_envars() -> dict[str, float | str]:
+def load_envars() -> dict[str, float | pathlib.Path]:
     # Test that the variables are present
     for k in REQ_ENVARS:
         _ = os.environ[k]
@@ -224,7 +224,7 @@ def load_envars() -> dict[str, float | str]:
     return {
         "target_altitude_km": float(os.environ[kALT]),
         "elevation": float(os.environ[kELEV]),
-        "out_dir": float(os.environ[kGEOM_DIR]),
+        "out_dir": pathlib.Path(os.environ[kGEOM_DIR]),
         "strip_half_deg": float(os.environ[kDET_STRIP_HALF]),
         "pad_deg": float(os.environ[kANNULUS_PAD]),
     }
