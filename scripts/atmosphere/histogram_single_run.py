@@ -1,15 +1,12 @@
 import argparse
-import itertools
 import os
 import pathlib
 
 import asdf
-import build_spherical_atmosphere as bsa
 import numpy as np
-from astropy import R_earth as r_e
 
 
-def main():
+def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
             "Accepts a single output data folder of a Geant4 run "
@@ -22,9 +19,9 @@ def main():
     parser.add_argument(
         "-D",
         "--input-direc",
-        type=str,
+        type=pathlib.Path,
         required=True,
-        help="Directory containiing G4 run",
+        help="Directory containing G4 run",
     )
     parser.add_argument(
         "-e",
@@ -50,107 +47,107 @@ def main():
     parser.add_argument(
         "-o",
         "--output-direc",
-        type=str,
+        type=pathlib.Path,
         required=True,
         help="The directory to which the .asdf histogram is saved",
     )
-    args = parser.parse_args()
+    return parser.parse_args()
+
+
+def main():
+    args = parse_args()
 
     if args.num_momentum_bins % 2 != 0:
         raise ValueError("Number of momentum bins must be an even number")
 
-    if (geom := os.environ["ATM_GEOMETRY"]) not in {"spherical", "slab"}:
+    if (geom := os.environ.get("ATM_GEOMETRY")) not in {"spherical", "slab"}:
         raise ValueError(f"Unsupported geometry type {geom}")
 
     print("Load momenta")
-    all_momenta = []
-    all_energies = []
-    all_positions = []
-    with open(pathlib.Path(args.input_direc) / "cryst-out.tab", "r") as f:
+    momenta = []
+    track_lengths = []
+    _DELIM_TABLE = str.maketrans({c: " " for c in "()[],;"})
+    with open(args.input_direc.resolve() / "passthru-out.tab", "r") as f:
         for line in f:
-            # Assumed data format:
-            # - [evt|track x N] [(position, E) x N] [(momentum) x N]
-            portions = line.strip().split()
-            num_hits = sum("|" in p for p in portions)
+            cleaned = line.translate(_DELIM_TABLE).strip()
+            if not cleaned:
+                continue  # Run with zero hits
 
-            # Need the +1 because of the energy entry
-            pos_iter, mom_iter = (
-                itertools.islice(portions, num_hits + 1, 2 * num_hits + 1),
-                itertools.islice(portions, 1 + 2 * num_hits, None),
-            )
-            energies = []
-            positions = []
-            for x in pos_iter:
-                # Energy is stored in the last entry of position.
-                p_and_e = [float(z) for z in x[1:-1].split(",")]
-                energies.append(p_and_e[-1])
-                positions.append(p_and_e[:-1])
-            momenta = [[float(x) for x in p[1:-1].split(",")] for p in mom_iter]
-            all_momenta += momenta
-            all_energies += energies
-            all_positions += positions
+            vals = np.fromstring(cleaned, sep=" ", dtype=np.float64)
+            if vals.size % 9 != 0:
+                raise ValueError(f"Expected a multiple of 9 values, got {vals.size}")
 
-    all_momenta = np.array(all_momenta)
-    all_energies = np.array(all_energies)
-    all_positions = np.array(all_positions)
-    print("Done loading; time to histogram")
+            hits = vals.reshape(-1, 9)
+            x, p, track_len = hits[:, 2:5], hits[:, 5:8], hits[:, 8]
+            if geom == "spherical":
+                p = rotate_momenta_to_local_tangent_frame(x, p)
+            track_lengths.append(track_len)
+            momenta.append(p)
 
+    momenta = np.concatenate(momenta, axis=0)
+    track_lengths = np.concatenate(track_lengths, axis=0)
+
+    print("Histogram momenta")
     # Energy bins span from (-emax --> +emax)
     # with uniform delta E, and the origin is at the edge of a bin
     # by construction.
     # The momentum is in units of energy (E = pc with c = 1)
     emin, emax = args.e_min, args.e_max
-    energy_bin_de = (2 * emax) / args.num_momentum_bins
-    energy_bins = np.concatenate(
-        (
-            np.arange(-emax, 0, energy_bin_de),
-            np.arange(0, emax + energy_bin_de, energy_bin_de),
-        )
-    )
-
-    # Bin the momenta weighted by cosine between momentum and surface
-    # See: Shultis, J. K., & Faw, R. E. (2011). An MCNP primer, Sec 3.6.2
-    if geom == "slab":
-        pz = all_momenta[:, 2]
-        cosine = pz / 1.0
-    else:
-        # Should be the case because of guard earlier,
-        # but assert it anyway.
-        assert geom == "spherical"
-        nhat = all_positions / np.linalg.norm(all_positions, axis=1)
-        # The angle we want is "local zhat" with momentum vector
-        cosine = np.dot(all_momenta, nhat)
-        # But, the momenta themselves need to get reprojected
-        # in to this local tangent frame, too.
-
-        # Gram-Schmidt basis construction:
-        # z' = rhat
-        # x' = rhat - (rhat . zhat)zhat, then normalize
-        # y' = cross(z', x'), then normalize
-        raise NotImplementedError
-        ez = nhat
-        ex = np.cross(ez, np.array(0, 0, 1))
-        ex /= np.linalg.norm(ex, axis=1)
-        ey = np.cross(ez, ex)
-        # Reproject each momentum into its respective hit's local tangent frame:
-        # this un-does the azimuthal smearing introduced with the annulus/spherical zone trick
-        all_momenta = np.stack([
-            np.sum(all_momenta * ex, axis=-1),
-            np.sum(all_momenta * ey, axis=-1),
-            np.sum(all_momenta * ez, axis=-1),
-        ])
-
+    de = (2 * emax) / args.num_momentum_bins
+    nb = args.num_momentum_bins // 2
+    # Stride across the integers to definitely put zero on a bin edge;
+    # don't want any interpolation artefacts there.
+    energy_bins = np.arange(-nb, nb + 1) * de
     momentum_hg, *_ = np.histogramdd(
-        (all_momenta.T * all_energies).T,
+        sample=momenta,
         bins=(energy_bins, energy_bins, energy_bins),
-        weights=(1 / np.abs(cosine)),
+        # Weight the momentum by the track length;
+        # as per MCNP, this estimates flux per volume cell
+        # of simulation.
+        # The lengths weights to get normalized out down the line,
+        # but here the absolute normalization is unimportant.
+        weights=track_lengths,
     )
 
-    out_dir = pathlib.Path(args.output_direc)
+    out_dir = args.output_direc.resolve()
     out_dir.mkdir(exist_ok=True, parents=True)
+
     print("Done histogramming; time to save")
     af = asdf.AsdfFile(tree={"histogram": momentum_hg, "bin_edges": energy_bins})
     af.write_to(out_dir / f"{emin}-{emax}.asdf", all_array_compression="bzp2")
+
+
+def rotate_momenta_to_local_tangent_frame(x: np.ndarray, p: np.ndarray) -> np.ndarray:
+    """Given a set of positions `x` and momenta `p`, rotate each momentum into
+    its respective balloon 'local tangent frame,' where rhat = zhat, and xhat/yhat form a right-handed
+    coordinate system perpendicular to zhat.
+
+    By convention, `xhat_local = cross(zhat_global, zhat_local)`, and
+    `yhat_local = cross(zhat_local, xhat_local)`.
+    """
+    pos = np.asarray(x, dtype=float)
+    mom = np.asarray(p, dtype=float)
+
+    # Local "Up": z_hat aligned with r_hat
+    r_norm = np.linalg.norm(pos, axis=-1, keepdims=True)
+    z_hat = pos / r_norm
+
+    # Local "East": x_hat = global_z x z_hat
+    x_raw = np.stack([-z_hat[:, 1], z_hat[:, 0], np.zeros(len(z_hat))], axis=-1)
+    x_norm = np.linalg.norm(x_raw, axis=-1, keepdims=True)
+    x_hat = x_raw / x_norm
+
+    # Local "North": y_hat = z_hat x x_hat (ensures right-handedness)
+    y_hat = np.cross(z_hat, x_hat)
+
+    # Project global momentum onto the local orthonormal basis
+    # the einsum notation means: dot along index j (direction), but keep index i.
+    # each is equivalent to np.sum(mom * x_hat, axis=-1) with no temporary array alloc.
+    px_loc = np.einsum("ij,ij->i", mom, x_hat)
+    py_loc = np.einsum("ij,ij->i", mom, y_hat)
+    pz_loc = np.einsum("ij,ij->i", mom, z_hat)
+
+    return np.column_stack([px_loc, py_loc, pz_loc])
 
 
 if __name__ == "__main__":
