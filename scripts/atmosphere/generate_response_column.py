@@ -18,51 +18,31 @@ def spherical_geom_prefactor(
     b_min_km: float,
     b_max_km: float,
     r_det_km: float,
+    det_thick: float,
     theta_0_deg: float,
     strip_half_deg: float,
 ) -> float:
-    """The geometric prefactor defined for a spherical annulus detector.
-    The impact parameters b_{min, max} set the annulus size, and theta_0 plus strip_half_deg
-    define the detector size (the spherical zone).
+    """The geometric prefactor defined for a spherical shell-segment detector.
+    The segment is defined between theta = [t1, t2], phi = [0, 2pi], and r = [r1, r2].
+    The geometric prefactor is equivalent to the average path length a photon launched
+    from an annulus travels through the detector on average when no atmosphere is present.
+    The prefactor is imposed by requiring that <Ndet> * prefactor = Ninc,
+    where <Ndet> is the expected photon flux based on projected areas.
 
-    Converts surface-crossing fluence weights (1 / |p_hat . r_hat|) averaged across a
-    spherical detector strip into the fluence ratio eta_atm = Phi_det / Phi_inc
+    It turns out that the prefactor has a simple form:
+        prefactor = 1 / [Vdet / Asrc].
 
-    The solution process is N_inc = E[(C_geom) . (sum_i^{N_det} 1 / |p_hat . r_hat|)]
-    where E[] denotes the expected value.
-    The solution turns out to be the ratio of the annulus area to the ratio of the
-    _total_ spherical zone area, not just its projection along p_hat.
-
-    The precise value of the geometric factor is imposed by a few properties of the simulation:
-        1. eta_atm = 1 for a vacuum atmosphere
-        2. incident flux is uniformly distributed across the 2D annulus launching photons
-        3. the number of incident primaries is not a random variable, so it is used as another
-           known quantity when solving for expected values.
-
-    Parameters
-    ----------
-    b_min_km, b_max_km : float
-        Inner and outer impact-parameter bounds of the incident beam annulus [km].
-    r_det_km : float
-        Geocentric radius of the spherical scoring shell (R_earth + altitude) [km].
-    theta_0_deg : float
-        Center polar angle of the detector strip measured from the Earth-Sun axis [deg].
-    strip_half_deg : float
-        Half-width delta of the detector strip in polar angle [deg].
-
-    Returns
-    -------
-    float
-        Geometric prefactor C_geom. When folded into per-hit weights as
-        W_n = C_geom / |p_hat_n . r_hat_n|, summing weights over all hits and
-        dividing by N_inc yields eta_atm directly.
+    Return unit: [1 / km]
     """
-    return (b_max_km**2 - b_min_km**2) / (
-        4.0
-        * r_det_km**2
+    num = 3 * (b_max_km**2 - b_min_km**2)
+    r1, r2 = r_det_km - det_thick / 2, r_det_km + det_thick / 2
+    den = (
+        4
+        * (r2**3 - r1**3)
         * np.sin(np.deg2rad(theta_0_deg))
         * np.sin(np.deg2rad(strip_half_deg))
     )
+    return num / den
 
 
 def main():
