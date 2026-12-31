@@ -210,6 +210,7 @@ def generate_meta(
         "b_max_km": b_max_km,
         "theta_0_deg": theta_0_deg,
         "strip_half_deg": strip_half_deg,
+        "det_thick_km": det_thick
     }
     pathlib.Path(os.environ[kATM_SPHERICAL_GEOM_META_FN]).write_text(
         json.dumps(norm_params, indent=2) + "\n", encoding="utf-8"

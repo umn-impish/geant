@@ -18,7 +18,7 @@ def spherical_geom_prefactor(
     b_min_km: float,
     b_max_km: float,
     r_det_km: float,
-    det_thick: float,
+    det_thick_km: float,
     theta_0_deg: float,
     strip_half_deg: float,
 ) -> float:
@@ -35,7 +35,7 @@ def spherical_geom_prefactor(
     Return unit: [1 / km]
     """
     num = 3 * (b_max_km**2 - b_min_km**2)
-    r1, r2 = r_det_km - det_thick / 2, r_det_km + det_thick / 2
+    r1, r2 = r_det_km - det_thick_km / 2, r_det_km + det_thick_km / 2
     den = (
         4
         * (r2**3 - r1**3)
