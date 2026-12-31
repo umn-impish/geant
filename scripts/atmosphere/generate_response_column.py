@@ -4,14 +4,12 @@ import json
 import os
 import pathlib
 import tarfile
+from collections import defaultdict
+from typing import cast
 
 import asdf
 import numpy as np
 from astropy import units as u
-
-_de = os.getenv("DE")
-assert _de is not None
-DE = float(_de)
 
 
 def spherical_geom_prefactor(
@@ -76,11 +74,16 @@ def main():
 
     input_fn = pathlib.Path(args.g4_run_gzip).name
     emin = float(input_fn.split("-")[1])
-    emax = emin + DE
-    response_cols = compute_drm_columns(tracks, proj_areas, args, emax)
+
+    de = float(os.environ["DE"])
+    ebins = np.arange(0, emin + 2 * de, de)
+    # The total length traversed by particles in the atmosphere simulation
+    # is required to normalize the flux between the two simulation stages.
+    length_sum = asdf.open(args.input_histogram)["histogram"].sum() << u.mm
+    response_cols = compute_drm_columns(tracks, proj_areas, ebins, length_sum)
 
     # The energy bin is encoded in the input file name
-    response_cols["energy_bin"] = [emin, emax] << u.keV
+    response_cols["energy_bin"] = [emin, emin + de] << u.keV
     af_out = asdf.AsdfFile(tree=response_cols)
     print("Write out response columns")
     # No compression: the file shouldn't be very large
@@ -90,13 +93,25 @@ def main():
 def compute_drm_columns(
     tracks: np.ndarray,
     proj_areas: np.ndarray,
-    args: argparse.Namespace,
-    max_energy: float,
+    ebins: np.ndarray,
+    total_length_traversal: u.Quantity[u.mm],
 ) -> dict[str, np.ndarray]:
-    # Histogram the effective areas based on position
-    ids_ = tracks[:, 0].astype(int)
-    areas = proj_areas[ids_]
-    x, y = tracks[:, 2], tracks[:, 3]
+    if os.environ["ATM_GEOMETRY"] == "spherical":
+        with open(os.environ["ATM_SPHERICAL_GEOMETRY_META_FN"]) as f:
+            sphere_meta = json.load(f)
+        geom_prefac = spherical_geom_prefactor(**sphere_meta)
+    else:
+        assert os.environ["ATM_GEOMETRY"] == "slab"
+        # Vacuum atmosphere boundary condition
+        # imposes a constant weight of sin(elevation) = cos(phat . zhat)
+        geom_prefac: float = np.sin(
+            np.deg2rad(float(os.environ["SOLAR_ELEVATION_DEG"]))
+        )
+
+    # Each track has a set of hits associated with it,
+    # generally all in one crystal,
+    # but they can be split between crystals (during a secondary scatter, or something like that)
+    x, y, energies = tracks[:, 2], tracks[:, 3], tracks[:, 5]
     filters = {
         "collimated LYSO (D0)": (y > 0) & (x > -70),
         "uncollimated YAP (D1)": (y < 0) & (x < -70),
@@ -105,48 +120,63 @@ def compute_drm_columns(
     }
     response_cols = {}
 
-    af = asdf.open(pathlib.Path(args.input_histogram))
-    # The total flux scaling through the atmosphere,
-    # required for normalizing the effective areas
+    # Total normalization from top of atmosphere to payload
     ninc_atm = int(os.environ["ATM_NUM_PRIMARIES"])
-    if os.environ["ATM_GEOMETRY"] == "spherical":
-        with open(os.environ["ATM_SPHERICAL_GEOMETRY_META_FN"]) as f:
-            sphere_meta = json.load(f)
-        prefac = spherical_geom_prefactor(**sphere_meta)
-    else:
-        assert os.environ["ATM_GEOMETRY"] == "slab"
-        # Vacuum atmosphere boundary condition
-        # imposes a constant weight of sin(elevation) = cos(phat . zhat)
-        prefac: float = np.sin(np.deg2rad(float(os.environ["SOLAR_ELEVATION_DEG"])))
-    flux_scaling = prefac * af["histogram"].sum() / ninc_atm
+    # The normalization here is actually (L_tot / V_det) / (N_inc, atm / A_src)
+    # ---exactly the ratio of incident fluence through the detector to that on the atmosphere,
+    # using the definition of the length-weighted flux estimator.
+    # It's a unitless weighting that communicates how much flux gets from the atmosphere
+    # to a specific altitude after integrating away energy, direction, and the like.
+    atm_norm = (
+        geom_prefac * cast(float, total_length_traversal.to_value(u.km)) / ninc_atm
+    )
+    # The payload normalization, per-event, is A_eff / N_launched.
+    # Because A_eff changes per event, the normalization here just has the denominator.
+    payload_norm = 1 / proj_areas.shape[0]
+    normalization = atm_norm * payload_norm
 
-    ebins = np.arange(0, max_energy + DE, DE)
+    # Add a small floating point guard onto the end of the energy bins.
+    ebins = ebins.copy()
+    ebins[-1] += 1e-10
+
+    evt_ids = tracks[:, 0].astype(int)
     print("Histogram/normalize effective areas")
     for k, filt in filters.items():
-        filt_energies = tracks[:, 1][filt]
-        filt_areas = areas[filt]
-        col, _ = np.histogram(filt_energies, bins=ebins, weights=filt_areas)
-        col = (flux_scaling / args.num_incident_payload) * col
-        response_cols[k] = col.copy() << (u.cm**2 * u.ct / u.ph)
+        by_event = defaultdict(float)
+        for evt_id, e in zip(evt_ids[filt].tolist(), energies[filt].tolist()):
+            if e > 0:
+                by_event[evt_id] += e
+        unique_events = np.fromiter(
+            by_event.keys(), dtype=np.uint64, count=len(by_event)
+        )
+        event_energies = np.fromiter(
+            by_event.values(), dtype=np.float64, count=len(by_event)
+        )
+        col, _ = np.histogram(
+            event_energies, bins=ebins, weights=proj_areas[unique_events]
+        )
+        response_cols[k] = (normalization * col) << (u.cm**2 * u.ct / u.ph)
+
     print("Done histogramming")
     return response_cols
 
 
 def load_hits(f: io.BufferedReader) -> np.ndarray:
+    """Format per hit: (track ID, event ID, x, y, z, E for hit)"""
     hits = []
+    _DELIM_TABLE = str.maketrans({c: " " for c in "(),"})
     for line in f:
-        *trackids, energy, pos = line.split()
-        id_ = int(trackids[0].split(b"|")[0])
-        hits.append([id_, float(energy)] + [float(x) for x in pos[1:-1].split(b",")])
-    return np.array(hits)
+        clean = line.decode("utf-8").translate(_DELIM_TABLE).strip()
+        hits.append(np.fromstring(clean, sep=" ", dtype=float).reshape(-1, 6))
+    # All of the hits are uniquely indexed by event/track ID,
+    # so just collapse them together here
+    return np.concatenate(hits, axis=0)
 
 
 def load_projected_areas(f: io.BufferedReader, ninc: int) -> np.ndarray:
     proj_areas = np.zeros(ninc, dtype=float)
-    for line in f:
-        idx, _, area = (float(x) for x in line.strip().split())
-        idx = int(idx)
-        proj_areas[idx] = area
+    indices, _, areas = np.loadtxt(f, dtype=float, unpack=True)
+    proj_areas[indices.astype(int)] = areas
     return proj_areas
 
 
