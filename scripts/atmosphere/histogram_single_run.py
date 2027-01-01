@@ -128,24 +128,22 @@ def rotate_momenta_to_local_tangent_frame(x: np.ndarray, p: np.ndarray) -> np.nd
     pos = np.asarray(x, dtype=float)
     mom = np.asarray(p, dtype=float)
 
+    # Local zhat = rhat
+    pz_hat = pos / np.linalg.norm(pos, axis=-1, keepdims=True)
+    # Set up the coordinate system so that the Sun direct flux lies in the xz plane.
+    # Let ghat = global zhat, zhat = local zhat, xhat = local xhat, x = local x (unnormed).
+    # then, x = ghat - (ghat . zhat)zhat. In other words,
+    px_hat = np.array([0.0, 0.0, 1.0]) - pz_hat[:, 2:3] * pz_hat
+    px_hat /= np.linalg.norm(px_hat, axis=-1, keepdims=True)
+    py_hat = np.cross(pz_hat, px_hat)  # right-handed: px_hat x py_hat = rhat
     # Local "Up": z_hat aligned with r_hat
-    r_norm = np.linalg.norm(pos, axis=-1, keepdims=True)
-    z_hat = pos / r_norm
-
-    # Local "East": x_hat = global_z x z_hat
-    x_raw = np.stack([-z_hat[:, 1], z_hat[:, 0], np.zeros(len(z_hat))], axis=-1)
-    x_norm = np.linalg.norm(x_raw, axis=-1, keepdims=True)
-    x_hat = x_raw / x_norm
-
-    # Local "North": y_hat = z_hat x x_hat (ensures right-handedness)
-    y_hat = np.cross(z_hat, x_hat)
 
     # Project global momentum onto the local orthonormal basis
     # the einsum notation means: dot along index j (direction), but keep index i.
     # each is equivalent to np.sum(mom * x_hat, axis=-1) with no temporary array alloc.
-    px_loc = np.einsum("ij,ij->i", mom, x_hat)
-    py_loc = np.einsum("ij,ij->i", mom, y_hat)
-    pz_loc = np.einsum("ij,ij->i", mom, z_hat)
+    px_loc = np.einsum("ij,ij->i", mom, px_hat)
+    py_loc = np.einsum("ij,ij->i", mom, py_hat)
+    pz_loc = np.einsum("ij,ij->i", mom, pz_hat)
 
     return np.column_stack([px_loc, py_loc, pz_loc])
 
