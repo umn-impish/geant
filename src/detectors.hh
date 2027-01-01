@@ -7,7 +7,7 @@
 class G4HCofThisEvent;
 class G4Step;
 class G4TouchableHistory;
-class VirtualHit;
+struct VirtualHit;
 template <class T> class G4THitsCollection;
 
 class SiSensitiveDetector : public G4VSensitiveDetector {

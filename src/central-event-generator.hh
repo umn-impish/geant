@@ -45,9 +45,6 @@ private:
   static thread_local std::mt19937 random_gen;
   // The weights are the number of hits per momentum bin.
   std::discrete_distribution<uint32_t> momentum_dist;
-  // An offset to apply to initial positions of rays emitting from the spherical
-  // edge
-  std::uniform_real_distribution<double> pos_unif;
 
   // The projected area of the current photon
   double atot;

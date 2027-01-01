@@ -21,8 +21,7 @@ CentralEventGenerator::CentralEventGenerator(
     : bounding_dx{dx}, bounding_dy{dy}, bounding_dz{dz},
       polar_rotation{rotation}, momentum_bins{momentum_bins_},
       entries_per_axis{momentum_bins.size() - 1},
-      momentum_dist{momentum_hg.begin(), momentum_hg.end()},
-      pos_unif{-0.5, 0.5}, atot{0.0} {
+      momentum_dist{momentum_hg.begin(), momentum_hg.end()}, atot{0.0} {
   if (entries_per_axis * entries_per_axis * entries_per_axis !=
       momentum_hg.size()) {
     throw std::runtime_error{"The momentum histogram provided is not a cube, "
@@ -87,7 +86,8 @@ void CentralEventGenerator::GeneratePrimaryVertex(G4Event *evt) {
 
   // Generate the momentum of the current particle,
   // drawing from the loaded histogram
-  std::uniform_real_distribution<double> unif{0.0, 1.0};
+  using unif_real = std::uniform_real_distribution<double>;
+  unif_real unif{0.0, 1.0};
   auto gen_mom = [&unif, this](auto idx) {
     return this->momentum_bins[idx] +
            unif(random_gen) * (momentum_bins[idx + 1] - momentum_bins[idx]);
@@ -110,18 +110,19 @@ void CentralEventGenerator::GeneratePrimaryVertex(G4Event *evt) {
   // We are generating a random point on the bounding box face.
   auto area_thresh = unif(random_gen) * atot;
   G4double x, y, z;
+  static thread_local unif_real pos_jitter{-0.5, 0.5};
   if (area_thresh < ax) {
     x = 0.5 * (phat.x() > 0 ? -bounding_dx : bounding_dx);
-    y = pos_unif(random_gen) * bounding_dy;
-    z = pos_unif(random_gen) * bounding_dz;
+    y = pos_jitter(random_gen) * bounding_dy;
+    z = pos_jitter(random_gen) * bounding_dz;
   } else if (area_thresh < (ax + ay)) {
-    x = pos_unif(random_gen) * bounding_dx;
+    x = pos_jitter(random_gen) * bounding_dx;
     y = 0.5 * (phat.y() > 0 ? -bounding_dy : bounding_dy);
-    z = pos_unif(random_gen) * bounding_dz;
+    z = pos_jitter(random_gen) * bounding_dz;
 
   } else {
-    x = pos_unif(random_gen) * bounding_dx;
-    y = pos_unif(random_gen) * bounding_dy;
+    x = pos_jitter(random_gen) * bounding_dx;
+    y = pos_jitter(random_gen) * bounding_dy;
     z = 0.5 * (phat.z() > 0 ? -bounding_dz : bounding_dz);
   }
 
