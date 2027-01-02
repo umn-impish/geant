@@ -4,6 +4,9 @@ project(cadmesh-wrapper)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# For Zed highlighting
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 find_package(Geant4 REQUIRED ui_all vis_all)
 message(${Geant4_USE_FILE})
 include(${Geant4_USE_FILE})
